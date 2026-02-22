@@ -5,13 +5,15 @@ import os
 
 # Geometry Parameters
 
-R = 1 # entry radius
+R = 0.2 # entry radius
 r_peb = 0.03
 
-nR = int(R // r_peb * 2) # num of radial divisions
-nA = 8 # num of axial divisions
+origin = [0.0267,0.7] # center of cylindrical entrance 
 
-z_top = 5 # z value of entry
+nR = 2 # num of radial divisions
+nA = 4 # num of axial divisions
+
+z_top = 0.5 # z value of entry
 tol = r_peb # tolerance for top
 
 # Division edges
@@ -19,10 +21,11 @@ r_edges = np.linspace(0, R, nR, endpoint=False)
 a_edges = np.linspace(0, 2*np.pi, nA, endpoint=False)
 
 # File settings
-Nsteps = 10000 # last file number
-dt = 10 # stride between file numbers
-folder_path = "/Users/isabellawood/Downloads/2026 PebbleDEM Folders/rounded_exit/"
+Nsteps = 16500 # last file number
+dt = 5 # stride between file numbers
+folder_path = "/Users/isabellawood/Downloads/2026PebbleDEM/rounded_exit2/"
 
+locked_division = None
 
 # Main Loop
 
@@ -31,8 +34,11 @@ for step in range(0, Nsteps + 1, dt):
     file = os.path.join(folder_path, f"step{step:06d}.csv")
     df = pd.read_csv(file)
 
-    x = df["x"].values
-    y = df["y"].values
+    if step % 100 == 0:
+        print(f"Scanning File {step}")
+
+    x = df["x"].values - origin[0]
+    y = df["y"].values - origin[1]
     z = df["z"].values
 
     # Initialize locked_division once
@@ -73,5 +79,5 @@ for step in range(0, Nsteps + 1, dt):
 
     # Apply locked values for all points
     df["division_id"] = locked_division
-    df.to_csv(file.replace(".csv", "_tagged.csv"), index=False)
+    df.to_csv(file, index=False)
 
