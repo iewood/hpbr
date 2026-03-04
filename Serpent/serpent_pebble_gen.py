@@ -1,12 +1,15 @@
 import csv
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy.spatial import cKDTree
 
-input_file = "/Users/isabellawood/Downloads/emptying_dimpled/stepfillup.csv"
-text_file = "pebble_dist.txt"
-theta = np.radians(90)
-r_cyl = 0.75 #m
-outer_r = 0.03 #m
+input_file = "/Users/isabellawood/Desktop/Research/small_pyramid/all/step001770.csv"
+text_file = "pebble_geom.inp"
+theta = np.radians(0) # tilt of vessel 0 for vertical designs
+r_cyl = 0.75 #m vessel radius
+outer_r = 0.03 #m pebble radius
+h = 3.28 #m height of reactor
+gap = 0.47-0.00178 #m gap between pebble top and vessel top (for vertical design)
 
 ## Read in coords
 x, y, z = [], [], []
@@ -27,32 +30,50 @@ z_p = np.array(z)
 y = y_p*np.cos(theta) + z_p*np.sin(theta)
 z = z_p*np.cos(theta) - y_p*np.sin(theta)
 
-# shift to z=0 and y=0
-z_min = z.min()
+# shift to z=0
+if theta == 0: z_min = z.max() - (h + gap)
+if theta != 0: z_min = z.min()
 z -= z_min
-z -= r_cyl
+if theta != 0: z -= r_cyl # for tilted reactor center axis about 0
 
-# remove points in inlet
-mask = ((z <= r_cyl))
+# Remove points in inlet
+if (theta != 0):
+    mask = ((z <= r_cyl))
+    x = x[mask]
+    y = y[mask]
+    z = z[mask]
+
+    y_shift = h - y.max()
+    y += y_shift
+
+# Remove points in outlet
+if (theta != 0):
+    mask = ((y > 0))
+else:
+    peb_r = np.sqrt(x**2 + y**2)
+    mask = ((z > 0) & (peb_r < r_cyl))
+
 x = x[mask]
 y = y[mask]
 z = z[mask]
 
-y_shift = 3 - y.max()
-y += y_shift
-
-# remove points in outlet
-mask = ((y > 0))
-x = x[mask]
-y = y[mask]
-z = z[mask]
+# ensure it sits at z = 0 for vertical
+if (theta == 0): 
+    z_min = z.min()
+    z -= z_min
 
 # Plot to check shape at mid x
 x_mid = 0
 # thickness of points to include
-dx = 0.06
+dx = 0.12
 
 mask = (x > x_mid - dx) & (x < x_mid + dx)
+
+# convert to cm
+x = x*100
+y = y*100
+z = z*100
+
 
 # --- Plot ---
 plt.figure(figsize=(6, 6))
@@ -70,36 +91,14 @@ pebbles = np.stack((x, y, z), axis=-1)
 opened = False
 
 for peb in pebbles:
-    # # find r section
-    # r = np.sqrt(peb[0]**2 + peb[2]**2)
-    # if r < r_cyl/4: rsec = 1
-    # if r > r_cyl/4 and r <= r_cyl*3/4: rsec = 2
-    # if r > r_cyl*3/4 and r < r_cyl: rsec = 3
-
-    # # find theta section
-    # theta = np.arctan2(peb[2],peb[0])
-    # if theta > np.pi/4 and theta <= np.pi/2: tsec = 1
-    # if theta > 0 and theta <= np.pi/4: tsec = 2
-    # if theta > -np.pi/4 and theta <= 0: tsec = 3
-    # if theta > -np.pi/2 and theta <= -np.pi/4: tsec = 4
-    # if theta > -3*np.pi/4 and theta <= -np.pi/2: tsec = 5
-    # if theta > -np.pi and theta <= -3*np.pi/4: tsec = 6
-    # if theta > 3*np.pi/4 and theta <= np.pi: tsec = 7
-    # if theta > np.pi/2 and theta <= 3*np.pi/4: tsec = 8
-
-    # # find axial section
-    # if peb[1] > 2.25 and peb[1] <= 3.00: asec = 1
-    # if peb[1] > 1.50 and peb[1] <= 2.25: asec = 2
-    # if peb[1] > 0.75 and peb[1] <= 1.50: asec = 3
-    # if peb[1] > 0.00 and peb[1] <= 0.75: asec = 4
 
     # add entry to file
     if opened:
         with open(text_file, "a") as f:
         #                  x        y        z       r           name 
-            f.write(f"\n{peb[0]} {peb[1]} {peb[2]} 3 1")
+            f.write(f"\n{peb[0]:.5e} {peb[1]:.5e} {peb[2]:.5e} 3.0 pebble")
     else:
         with open(text_file, "w") as f:
         #                x        y        z       r           name 
-            f.write(f"{peb[0]} {peb[1]} {peb[2]} 3 1")
+            f.write(f"{peb[0]:.5e} {peb[1]:.5e} {peb[2]:.5e} 3.0 pebble")
         opened = True
