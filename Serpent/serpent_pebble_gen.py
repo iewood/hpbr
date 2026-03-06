@@ -1,15 +1,15 @@
 import csv
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.spatial import cKDTree
 
-input_file = "/Users/isabellawood/Desktop/Research/small_pyramid/all/step001770.csv"
+input_file = "/Users/isabellawood/Desktop/Research/pyramid_sims/tall_pyramid_fast_discharge/All_Runs_All/step004000.csv"
 text_file = "pebble_geom.inp"
 theta = np.radians(0) # tilt of vessel 0 for vertical designs
-r_cyl = 0.75 #m vessel radius
+r_cyl = 1 #m vessel radius
 outer_r = 0.03 #m pebble radius
-h = 3.28 #m height of reactor
-gap = 0.47-0.00178 #m gap between pebble top and vessel top (for vertical design)
+h = 3.4 #m height of reactor
+dr = 0.3 # weird fix for pyramid
+h_pyr = 0.5 # height of pyramid - not relvant for input generation
 
 ## Read in coords
 x, y, z = [], [], []
@@ -30,8 +30,11 @@ z_p = np.array(z)
 y = y_p*np.cos(theta) + z_p*np.sin(theta)
 z = z_p*np.cos(theta) - y_p*np.sin(theta)
 
+# weird fix to account for no pebbles where the pyramid is
+r_cyl = r_cyl + dr
+
 # shift to z=0
-if theta == 0: z_min = z.max() - (h + gap)
+if theta == 0: z_min = 0
 if theta != 0: z_min = z.min()
 z -= z_min
 if theta != 0: z -= r_cyl # for tilted reactor center axis about 0
@@ -51,21 +54,34 @@ if (theta != 0):
     mask = ((y > 0))
 else:
     peb_r = np.sqrt(x**2 + y**2)
-    mask = ((z > 0) & (peb_r < r_cyl))
+    mask = (peb_r < r_cyl)
 
 x = x[mask]
 y = y[mask]
 z = z[mask]
 
-# ensure it sits at z = 0 for vertical
+# ensure it sits at z = 0 for vertical, cut off above h
 if (theta == 0): 
     z_min = z.min()
-    z -= z_min
+    z -= z_min - 0.03
+
+    mask = ((z < h))
+    x = x[mask]
+    y = y[mask]
+    z = z[mask]
+
+    # undo weird fix for pyramid from earlier
+    peb_r = np.sqrt(x**2 + y**2)
+    mask = (peb_r < (r_cyl-dr))
+
+    x = x[mask]
+    y = y[mask]
+    z = z[mask]
 
 # Plot to check shape at mid x
 x_mid = 0
 # thickness of points to include
-dx = 0.12
+dx = 0.06
 
 mask = (x > x_mid - dx) & (x < x_mid + dx)
 
@@ -83,6 +99,7 @@ plt.ylabel("Z")
 plt.title(f"Scatter at mid-x plane (x ≈ {x_mid:.3f})")
 plt.axis("equal")
 plt.grid(True)
+plt.savefig("pebble_geom.png")
 plt.show()
 
 pebbles = np.stack((x, y, z), axis=-1)
@@ -102,3 +119,24 @@ for peb in pebbles:
         #                x        y        z       r           name 
             f.write(f"{peb[0]:.5e} {peb[1]:.5e} {peb[2]:.5e} 3.0 pebble")
         opened = True
+h_pyr = h_pyr * 100
+r_cyl = r_cyl * 100
+
+# calculate plane sides
+coord1 = 0
+coord2 = -(h_pyr/r_cyl)
+coord3 = 1
+coord4 = h_pyr
+print(f"surf pyr_side1 plane {coord1:.5g} {coord2:.5g} {coord3:.5g} {coord4:.5g}")
+
+coord1 = np.sqrt(3)*h_pyr/(2*r_cyl)
+coord2 = (h_pyr/(2*r_cyl))
+coord3 = 1
+coord4 = h_pyr
+print(f"surf pyr_side2 plane {coord1:.5g} {coord2:.5g} {coord3:.5g} {coord4:.5g}")
+
+coord1 = -np.sqrt(3)*h_pyr/(2*r_cyl)
+coord2 = (h_pyr/(2*r_cyl))
+coord3 = 1
+coord4 = h_pyr
+print(f"surf pyr_side3 plane {coord1:.5g} {coord2:.5g} {coord3:.5g} {coord4:.5g}")
