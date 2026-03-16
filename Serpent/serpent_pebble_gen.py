@@ -1,6 +1,7 @@
 import csv
 import numpy as np
 import matplotlib.pyplot as plt
+import sympy as sp
 
 input_file = "/Users/isabellawood/Desktop/Research/pyramid_sims/tall_pyramid_fast_discharge/All_Runs_All/step004000.csv"
 text_file = "pebble_geom.inp"
@@ -140,3 +141,5 @@ coord2 = (h_pyr/(2*r_cyl))
 coord3 = 1
 coord4 = h_pyr
 print(f"surf pyr_side3 plane {coord1:.5g} {coord2:.5g} {coord3:.5g} {coord4:.5g}")
+
+
