@@ -1,18 +1,23 @@
 # Reads in an already generated pebble_geom.inp
-# Updates the following files: 
+# Updates the following files in the new output directory: 
     # Serpent.inp: updates graphite volume and reflector dimensions
     # Duplicates triso distribution for each zone, requires original
     # particle_universes.inp: expects coolant and pebble bed to be already defined. Adds matrix cells and triso pbeds
-# Generates the following files from scratch: 
+# Generates the following files from scratch in the new output directory: 
     # fuel_materials.inp
     # triso_particles.inp
     # pebble_particles.inp
+    
 import pandas as pd
 import math
 import re # for updating the files
 import os
+import shutil # for copying files without overwriting
 from collections import defaultdict
 import json
+
+# --- Output Configuration ---
+MODEL_PREFIX = "SerpentModel"
 
 # Pebble geometry input data info
 GRAPH_PEB = "graph_peb"
@@ -38,14 +43,12 @@ TOTAL_U_ATOM_DENSITY = 0.02445
 U234_ATOM_DENSITY = 0.000007
 U236_ATOM_DENSITY = 0.000003
 
-# --- File Paths ---
+# --- Source File Paths ---
 INPUT_DIR = "./inputs/"
 DIST_DIR = os.path.join(INPUT_DIR, "distributions")
-FUEL_MAT_PATH = os.path.join(INPUT_DIR, "fuel_materials.inp")
-TRISO_PART_PATH = os.path.join(INPUT_DIR, "triso_particles.inp")
 TEMPLATE_TRISO_PATH = os.path.join(DIST_DIR, "triso.inp")
 PARTICLE_UNIV_PATH = os.path.join(INPUT_DIR, "particle_universes.inp")
-PEBBLE_PART_PATH = os.path.join(INPUT_DIR, "pebble_particles.inp")
+SOURCE_SERPENT_INP = "serpent.inp"
 
 # --- Material Rendering Colors ---
 UO2_RGB = "128 0 0"  # Dark red
@@ -60,7 +63,7 @@ MATRIX_COLORS = [
     "222 189 143", # tan
     "40 192 255", # light blue
     "209 216 34", # yellow
-    "160 0 220" # purple
+    "160 0 220", # purple
     "255 120 0", # orange
 ]
 
@@ -150,7 +153,7 @@ def update_serpent_inp(filepath: str, graphite_vol: float, core_r: float, core_h
     if g_count == 0:
         print("Warning: Could not find 'mat graphite ... vol' line to update!")
     if g_count > 1:
-        print("Warning: Found {g_count} 'mat graphite ... vol' definitions! Updated all instances.")
+        print(f"Warning: Found {g_count} 'mat graphite ... vol' definitions! Updated all instances.")
 
     # --- Update Reflector Surface (outer_cyl) ---
     # Calculated dimensions for cylx (X-axis aligned)
@@ -182,7 +185,7 @@ def get_uo2_isotopes(enrichment: float) -> dict[str, float]:
     return {
         "8016.09c":  0.048780,
         "8017.09c":  0.000019,
-        "8016.09c":  0.000100,
+        # Intentionally resolving duplicate dict keys from original script - keeping 8016.09c definition
         "92234.09c": U234_ATOM_DENSITY,
         "92235.09c": u235_density,
         "92236.09c": U236_ATOM_DENSITY,
@@ -436,10 +439,42 @@ def print_pebble_discharge_analysis(pebbles_df: pd.DataFrame, fueled_summary_df:
     print("=" * 60 + "\n")
 
 if __name__ == "__main__":
-    # load in pebbles
-    pebbles_df = load_pebble_data(PEBGEO_FILEPATH)
+    
+    # --- 1. SETUP NEW DIRECTORY STRUCTURE ---
+    i = 0
+    while os.path.exists(f"{MODEL_PREFIX}{i}"):
+        i += 1
+    
+    OUT_BASE_DIR = f"{MODEL_PREFIX}{i}"
+    OUT_INPUTS_DIR = os.path.join(OUT_BASE_DIR, "inputs")
+    OUT_DIST_DIR = os.path.join(OUT_INPUTS_DIR, "distributions")
+    
+    # Create the new directory path hierarchy
+    os.makedirs(OUT_DIST_DIR, exist_ok=True)
+    print(f"--- Initializing Output Directory: {OUT_BASE_DIR} ---\n")
 
-    # seperate to fueled and non-fueled pebbles
+    # Define the new file paths within the newly created directory
+    out_serpent_inp = os.path.join(OUT_BASE_DIR, "serpent.inp")
+    out_flow_map = os.path.join(OUT_BASE_DIR, "flow_map.json")
+    out_pebble_geom = os.path.join(OUT_DIST_DIR, "pebble_geom.inp")
+    out_triso_template = os.path.join(OUT_DIST_DIR, "triso.inp")
+    out_particle_univ = os.path.join(OUT_INPUTS_DIR, "particle_universes.inp")
+    out_fuel_mat = os.path.join(OUT_INPUTS_DIR, "fuel_materials.inp")
+    out_triso_part = os.path.join(OUT_INPUTS_DIR, "triso_particles.inp")
+    out_pebble_part = os.path.join(OUT_INPUTS_DIR, "pebble_particles.inp")
+
+    # --- 2. COPY SOURCE FILES TO NEW DIRECTORY ---
+    # Copying existing original files to avoid overwriting them
+    shutil.copy2(SOURCE_SERPENT_INP, out_serpent_inp)
+    shutil.copy2(PEBGEO_FILEPATH, out_pebble_geom)
+    shutil.copy2(TEMPLATE_TRISO_PATH, out_triso_template)
+    shutil.copy2(PARTICLE_UNIV_PATH, out_particle_univ)
+
+    # --- 3. RUN MODEL GENERATION ON NEW FILES ---
+    # Load in pebbles from the newly copied file
+    pebbles_df = load_pebble_data(out_pebble_geom)
+
+    # separate to fueled and non-fueled pebbles
     graphite_pebbles = pebbles_df[pebbles_df["zone"] == GRAPH_PEB]
     fueled_pebbles = pebbles_df[pebbles_df["zone"] != GRAPH_PEB]
 
@@ -456,11 +491,11 @@ if __name__ == "__main__":
     print_pebble_discharge_analysis(pebbles_df, fueled_summary_df)
 
     # Generate the JSON flow map for the cycling script
-    write_flow_map_json(fueled_summary_df, "flow_map.json")
+    write_flow_map_json(fueled_summary_df, filepath=out_flow_map)
 
     # Update Serpent.inp with reflector thickness and graphite volume
     update_serpent_inp(
-        filepath="serpent.inp",
+        filepath=out_serpent_inp,
         graphite_vol=total_graphite_vol,
         core_r=CORE_R,
         core_h=CORE_H,
@@ -468,19 +503,16 @@ if __name__ == "__main__":
     )
 
     # Write the fuel_materials.inp file with UO2 and Matrix material cards
-    write_fuel_materials_file(fueled_summary_df, "./inputs/fuel_materials.inp", ENRICHMENT)
+    write_fuel_materials_file(fueled_summary_df, out_fuel_mat, ENRICHMENT)
 
     # update triso_particles.inp with definitions of a triso for each zone
-    write_triso_particles_file(fueled_summary_df, "./inputs/triso_particles.inp")
+    write_triso_particles_file(fueled_summary_df, out_triso_part)
 
-    # gen triso dist for each zone
-    generate_zone_triso_files(fueled_summary_df, TEMPLATE_TRISO_PATH, DIST_DIR)
+    # gen triso dist for each zone inside the new distribution directory
+    generate_zone_triso_files(fueled_summary_df, out_triso_template, OUT_DIST_DIR)
 
     # Update particle_universes.inp with matrix cells and pbed definitions
-    update_particle_universes(fueled_summary_df, PARTICLE_UNIV_PATH)
+    update_particle_universes(fueled_summary_df, out_particle_univ)
 
     # write a pebble definition for each zone
-    write_pebble_particles_file(fueled_summary_df, PEBBLE_PART_PATH)
-
-
-    
+    write_pebble_particles_file(fueled_summary_df, out_pebble_part)
