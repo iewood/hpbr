@@ -1,0 +1,19 @@
+% Infinite geometries need to be 'filled' with each unique background material.
+%
+% Backgrounds can be reused for multiple pebble bed geometries, but separate 
+% backgrounds have been made for visualization purposes.
+%
+%    cell name  | bkgd uni. | material| inside infinite 
+cell inf_helium   coolant     helium   -inf_bkgd
+
+
+
+% A separate pebble bed geometry needs to be made for every unique particle 
+% (pebble and triso).
+%
+% The particle universe contains the pebble bed geometry with the particles 
+% (universes and positions defined in 'inputs/distributions/') residing within
+% the background material.
+%
+%    particle uni.| bkgd uni. | "particle distribution file"
+pbed pebble_u       coolant     "inputs/distributions/pebble_geom.inp" pow

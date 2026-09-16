@@ -1,0 +1,86 @@
+%%% MODEL NOTES %%%
+% This model has been developed with depletion in mind.
+% To this end, a couple of changes have been made from the minimum depletion model.
+% 1. Due to its complexity, the 'mflow' functionality was not utilized. However, the
+%    current model runs in about 10 minutes on one node with 56 cores, so fuel movement
+%    should be easily accomplished via a post-processing script.
+% 2. Pebble divisions were done sequentially after ordering pebbles along the axial
+%    direction. This allows material definitions to be changed without any need to 
+%    account for axial variation in spectral zone volumes, as every zone currently has
+%    the exact same number of pebbles.
+% 3. Two output files of some significance have been added: .bumat{i} and _pow{i}.m. 
+%    These output files should easily facilitate pebble movement via post processing
+%    scripts and will give an idea of pebble power and burnup. However, pebble power 
+%    calculations tend to have a lot of error, so changing the 'set pop' card will 
+%    potentially be necessary to use the _pow{i}.m file for anything significant.
+%    The _dep.m file should also be used for assessing burnup.
+% 4. At some point it will likely be necessary/desireable to add in burnable poison 
+%    kernels to the TRISO distributions. This can be done by changing the universe names
+%    of select particles and adding poison particle cards to define their geometry. 
+%    Modeling burnable poisons requires additional considerations in Serpent (see
+%    https://serpent.vtt.fi/docs/user_guide/burnup_calculation.html)
+
+%%% FILE IMPORTS %%%
+% This model has been broken up into multiple input files for readability.
+include "inputs/fuel_materials.inp"
+include "inputs/pebble_particles.inp"
+include "inputs/triso_particles.inp"
+include "inputs/particle_universes.inp"
+
+%%% MATERIALS %%%
+mat helium -0.000166322 rgb 0 100 255 %blue
+  2004.09c  0.000025 
+  %atom densities
+
+mat buffer sum moder grph900 6000 rgb 0 0 80 %dark blue
+  6000.09c  0.075238 
+  5010.09c  9.43e-08
+  5011.09c  3.79e-07
+  %atom densities
+
+mat graphite -1.7 vol 3.0426e+07 moder grph900 6000 rgb 100 100 100 %grey
+  6000.09c  0.085238 
+  5010.09c  9.43e-08
+  5011.09c  3.79e-07
+  %atom densities
+
+
+%%% SURFACES %%%
+%    name      type  y0 z0 r    x_start x_end
+surf inner_cyl cylx  0  0  75      0     400
+surf outer_cyl cylx  0  0  145.0  -70.0  470.0                     
+surf inf_bkgd  inf
+
+
+%%% CELLS %%%
+%    name       universe  material       (see surf...)
+cell reflector  0         graphite       inner_cyl -outer_cyl
+cell core       0         fill pebble_u  -inner_cyl
+cell nothing    0         outside        outer_cyl
+% '0' is the base universe and must be included in all models
+% the 'outside' material must be used to define the void region outside of the model
+
+
+%%% OTHER INPUTS %%%
+set pop 100000 40 30 %statistics used for model, generally higher values are better but extend runtime
+set power 25000000 %25 MWth, used to normalize flux
+set bc 1 %boundary condition, currently set to '1'=vacuum boundary
+dep daystep 1.0 2.0 3.0
+set nbuf 50 %memory buffer to prevent OOM error
+src n_source su pebble_u %tells Serpent to only sample source neutrons within pebble universe (improves efficieny)
+set printm 1 %produces a burned material composition at every timestep/burnstep
+
+%%% CROSS SECTION LIBRARIES %%%
+% Libraries can frequently result in issues with specific isotopes or atoms, thus these may need to be changed depending on your needs!
+set acelib "/hpc-common/data/serpent/xsdata/endfb71_edep/endfb71_edep.xsdata"
+set declib "/hpc-common/data/serpent/xsdata/sss_endfb7.dec"
+set nfylib "/hpc-common/data/serpent/xsdata/sss_endfb7.nfy"
+
+therm grph900 900 grph.08t grph.10t %thermal scattering library (s-alpha-beta) for graphite ranging from 800K-1000K
+
+%%% VISUALIZATION %%%
+% plot 32 8000 8000 %cross section of mid-point along z-axis (3) with material/cell divisions not visualized (2)
+% plot 22 9000 3375 %cross section of mid-point along y-axis (2) with material/cell divisions not visualized (2)
+% plot 12 3000 9000 %cross section of mid-point along x-axis (1) with material/cell divisions not visualized (2)
+% plot 1 2000 2000 258.4 25.1 31.1 -69.15 -63.15 %pebble close up
+mesh 2 3000 1000 %red=fission power production, blue=neutron flux
