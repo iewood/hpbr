@@ -1,0 +1,13 @@
+1. Complete chrono simulation (look at chronoDEM_instruction.txt)
+2. Run residence_time_tilted.py to get an idea of residnece times and if there are stuck pebbles in case adjustments to the simulation or model are needed
+3. Run residence_time_binning.py once satified with results from 2
+4. Use plots from 3 to determine an appropriate zoning scheme
+5. Apply scheme from 4 to zoning1.py and run
+5b. (Optional) Obtain graphite pebble coordinates - look below
+6. 
+
+5b. Obtain Graphite Pebble coordinates
+1. Create a version of your CAD w/o the rounded corners, i.e. a traditional cylinder. Everything else - radius, positioning, length - must stay the same
+2. Run chrono with this model enough to fill the reactor, simulating flow is not necessary 
+3. Create a version of your CAD model that is just the interior filled in. As if you used it as a mold and removed the mold shell and only kept the inside.
+4. Run isolate_graphite.py using the data from 2 and the obj file from 3
