@@ -1,0 +1,2 @@
+1. Create CAD model with an inlet vessel and outlet vessel
+2. Create two versions, one in which pebbles can flow through to the outlet and one in which the path is blocked
