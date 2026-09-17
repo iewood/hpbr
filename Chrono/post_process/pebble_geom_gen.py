@@ -142,7 +142,7 @@ else:
 # ==========================================
 # 3. EXPORT ALIGNED COMBINED PEBBLES TO TEXT FILE
 # ==========================================
-output_txt_path = "/projects/uwhtgr/HPBR/chrono_work/Isabella/Post_Processing/SerpentGen260729/combined_all_pebbles_zoned.txt"
+output_txt_path = "/projects/uwhtgr/HPBR/chrono_work/Isabella/Post_Processing/SerpentGen260729/pebble_geom.inp"
 
 x_vals = df_combined['x_plot'].values
 y_vals = df_combined['y_plot'].values

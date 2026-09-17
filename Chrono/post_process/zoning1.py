@@ -44,7 +44,7 @@ vessel_bot = -1.9425
 
 # Zoning parameters
 ZONING_VERSION = 3  
-min_subzones = 4 # number of subzones in the fastest path
+min_subzones = 8 # number of subzones in the fastest path
 
 def get_rotated_coords(x, z, theta=31.0):
     theta_rad = np.radians(-theta)
@@ -305,9 +305,8 @@ df_snap_core[['x_plot', 'y_plot', 'z_plot', 'zone']].to_csv(
 print(f"Successfully saved {len(df_snap_core)} zoned pebbles to: {txt_output_path}")
 
 # ==========================================
-# 5. GENERATE SUB-ZONE SCATTER PLOTS
+# 5. GENERATE PLOTS (MAIN ZONES & SUB-ZONES)
 # ==========================================
-# Boundaries automatically reflect the tight vessel_bot to vessel_top window 
 x_min, x_max = df_snap_core['x_plot'].min(), df_snap_core['x_plot'].max()
 y_min, y_max = df_snap_core['y_plot'].min(), df_snap_core['y_plot'].max()
 z_min_c, z_max_c = df_snap_core['z_plot'].min(), df_snap_core['z_plot'].max()
@@ -320,23 +319,9 @@ z_max_near_x0 = df_snap_core.loc[near_x0_mask, 'z_plot'].max() if np.any(near_x0
 y_center, z_center = 0.0, z_max_near_x0 - 0.72
 r_cyl = np.sqrt((df_snap_core['y_plot'] - y_center)**2 + (df_snap_core['z_plot'] - z_center)**2)
 
-# High-contrast cycling colormap to ensure adjacent sub-zones have distinct colors
-base_palette = np.array([
-    [0.89, 0.10, 0.11, 1.0], [0.22, 0.49, 0.72, 1.0], [0.30, 0.69, 0.29, 1.0],
-    [0.60, 0.31, 0.64, 1.0], [1.00, 0.50, 0.00, 1.0], [1.00, 1.00, 0.20, 1.0],
-    [0.65, 0.34, 0.16, 1.0], [0.97, 0.51, 0.75, 1.0], [0.12, 0.69, 0.68, 1.0],
-    [0.74, 0.74, 0.13, 1.0], [0.09, 0.75, 0.81, 1.0], [0.85, 0.54, 0.40, 1.0]
-])
-
-# Build custom colormap array
-num_total_subzones = global_subzone_counter
-colors_array = np.zeros((num_total_subzones, 4))
-colors_array[0] = [0.7, 0.7, 0.7, 0.3]  # ID 0 = Unassigned / Grey
-
-for sub_id in range(1, num_total_subzones):
-    colors_array[sub_id] = base_palette[(sub_id - 1) % len(base_palette)]
-
-cmap_subzones = ListedColormap(colors_array)
+# Subplot masks
+shell_mask = (r_cyl >= r_inner_threshold)
+cut_mask = (df_snap_core['y_plot'] >= 0) & (df_snap_core['y_plot'] <= 0.15)
 
 def format_3d_axes(ax, title):
     ax.set_title(title, fontsize=14)
@@ -350,33 +335,122 @@ def format_3d_axes(ax, title):
     ax.set_box_aspect([x_dim, y_dim, z_dim])
     ax.view_init(elev=5, azim=-85)
 
+# --------------------------------------------------------------------------
+# PLOT 1: MAIN ZONES 3D SCATTER (WITHOUT SUBZONES, ZONE A - I)
+# --------------------------------------------------------------------------
+main_zone_palette = np.array([
+    [0.70, 0.70, 0.70, 0.3], # 0 = Grey
+    [0.12, 0.47, 0.71, 1.0], # A
+    [0.68, 0.78, 0.91, 1.0], # B
+    [1.00, 0.50, 0.05, 1.0], # C
+    [1.00, 0.73, 0.47, 1.0], # D
+    [0.17, 0.63, 0.17, 1.0], # E
+    [0.60, 0.85, 0.56, 1.0], # F
+    [0.84, 0.15, 0.16, 1.0], # G
+    [1.00, 0.60, 0.60, 1.0], # H
+    [0.58, 0.40, 0.74, 1.0], # I
+])
+cmap_main = ListedColormap(main_zone_palette[:max_paths + 1])
+norm_main = matplotlib.colors.BoundaryNorm(np.arange(-0.5, max_paths + 1.5, 1.0), cmap_main.N)
+
+fig_main = plt.figure(figsize=(18, 8))
+
+ax_shell_m = fig_main.add_subplot(121, projection='3d')
+ax_shell_m.scatter(
+    df_snap_core.loc[shell_mask, 'x_plot'],
+    df_snap_core.loc[shell_mask, 'y_plot'],
+    df_snap_core.loc[shell_mask, 'z_plot'],
+    c=core_paths[shell_mask], cmap=cmap_main, norm=norm_main,
+    s=8, alpha=0.9, edgecolors='none'
+)
+format_3d_axes(ax_shell_m, fr"Assigned Zones - Outer Shell ($r \geq {r_inner_threshold:.2f}$m)")
+
+ax_cut_m = fig_main.add_subplot(122, projection='3d')
+sc_cut = ax_cut_m.scatter(
+    df_snap_core.loc[cut_mask, 'x_plot'],
+    df_snap_core.loc[cut_mask, 'y_plot'],
+    df_snap_core.loc[cut_mask, 'z_plot'],
+    c=core_paths[cut_mask], cmap=cmap_main, norm=norm_main,
+    s=8, alpha=0.9, edgecolors='none'
+)
+format_3d_axes(ax_cut_m, r"Assigned Zones - Internal View ($0 \leq y \leq 0.15$)")
+
+cbar_m = fig_main.colorbar(sc_cut, ax=[ax_shell_m, ax_cut_m], pad=0.03, shrink=0.75)
+cbar_m.set_ticks(np.arange(0, max_paths + 1))
+cbar_m.set_ticklabels(["Grey (Unassigned)"] + [f"Zone {chr(65 + i)}" for i in range(max_paths)])
+
+out_path_main = os.path.join(output_folder, f"spectral_zones_plot.{SAVE_FORMAT}")
+plt.savefig(out_path_main, dpi=SAVE_DPI, bbox_inches='tight')
+plt.close(fig_main)
+print(f"Generated 3D Main Zones plot: {out_path_main}")
+
+# --------------------------------------------------------------------------
+# PLOT 2: 2D POLAR ZONE MAP (VERSION 3 BOUNDARIES WITH LETTERS)
+# --------------------------------------------------------------------------
+fig_polar = plt.figure(figsize=(10, 8))
+ax_polar = fig_polar.add_subplot(111, projection='polar')
+
+r_vals = np.linspace(0, 0.75, 400)
+theta_vals = np.linspace(0, 2 * np.pi, 400)
+R, THETA = np.meshgrid(r_vals, theta_vals)
+
+Z_grid = np.zeros_like(R, dtype=int)
+for i in range(R.shape[0]):
+    for j in range(R.shape[1]):
+        Z_grid[i, j] = assign_path_id(R[i, j], THETA[i, j], ZONING_VERSION)
+
+mesh = ax_polar.pcolormesh(THETA, R, Z_grid, cmap=cmap_main, norm=norm_main, shading='auto')
+ax_polar.set_title(f"Cross-Sectional Zone Mapping (Version {ZONING_VERSION})", fontsize=16, pad=25)
+
+# (Boundary ring plotting loop removed from here)
+
+cbar_p = fig_polar.colorbar(mesh, ax=ax_polar, pad=0.1)
+cbar_p.set_ticks(np.arange(0, max_paths + 1))
+cbar_p.set_ticklabels(["Grey (Excluded)"] + [f"Zone {chr(65 + i)}" for i in range(max_paths)])
+
+out_path_polar = os.path.join(output_folder, f"polar_plot_zoning_v{ZONING_VERSION}.{SAVE_FORMAT}")
+plt.savefig(out_path_polar, dpi=SAVE_DPI, bbox_inches='tight')
+plt.close(fig_polar)
+print(f"Generated 2D Polar Zone map: {out_path_polar}")
+
+# --------------------------------------------------------------------------
+# PLOT 3: SUB-ZONES 3D SCATTER (PEBBLE A1, A2, B1...)
+# --------------------------------------------------------------------------
+base_palette = np.array([
+    [0.89, 0.10, 0.11, 1.0], [0.22, 0.49, 0.72, 1.0], [0.30, 0.69, 0.29, 1.0],
+    [0.60, 0.31, 0.64, 1.0], [1.00, 0.50, 0.00, 1.0], [1.00, 1.00, 0.20, 1.0],
+    [0.65, 0.34, 0.16, 1.0], [0.97, 0.51, 0.75, 1.0], [0.12, 0.69, 0.68, 1.0],
+    [0.74, 0.74, 0.13, 1.0], [0.09, 0.75, 0.81, 1.0], [0.85, 0.54, 0.40, 1.0]
+])
+
+num_total_subzones = global_subzone_counter
+colors_array = np.zeros((num_total_subzones, 4))
+colors_array[0] = [0.7, 0.7, 0.7, 0.3]
+
+for sub_id in range(1, num_total_subzones):
+    colors_array[sub_id] = base_palette[(sub_id - 1) % len(base_palette)]
+
+cmap_subzones = ListedColormap(colors_array)
+
 fig_sub = plt.figure(figsize=(18, 8))
 
-# Subplot 1: Outer Shell View
 ax_shell = fig_sub.add_subplot(121, projection='3d')
-shell_mask = (r_cyl >= r_inner_threshold)
-
 ax_shell.scatter(
     df_snap_core.loc[shell_mask, 'x_plot'],
     df_snap_core.loc[shell_mask, 'y_plot'],
     df_snap_core.loc[shell_mask, 'z_plot'],
-    c=subzone_ids[shell_mask],
-    cmap=cmap_subzones,
+    c=subzone_ids[shell_mask], cmap=cmap_subzones,
     vmin=0, vmax=num_total_subzones - 1,
     s=8, alpha=0.9, edgecolors='none'
 )
 format_3d_axes(ax_shell, fr"Sub-Zones - Outer Shell ($r \geq {r_inner_threshold:.2f}$m)")
 
-# Subplot 2: Internal Cut View (0 <= y <= 0.15)
 ax_cut = fig_sub.add_subplot(122, projection='3d')
-cut_mask = (df_snap_core['y_plot'] >= 0) & (df_snap_core['y_plot'] <= 0.15)
-
 ax_cut.scatter(
     df_snap_core.loc[cut_mask, 'x_plot'],
     df_snap_core.loc[cut_mask, 'y_plot'],
     df_snap_core.loc[cut_mask, 'z_plot'],
-    c=subzone_ids[cut_mask],
-    cmap=cmap_subzones,
+    c=subzone_ids[cut_mask], cmap=cmap_subzones,
     vmin=0, vmax=num_total_subzones - 1,
     s=8, alpha=0.9, edgecolors='none'
 )
@@ -384,8 +458,7 @@ format_3d_axes(ax_cut, r"Sub-Zones - Internal View ($0 \leq y \leq 0.15$)")
 
 plt.suptitle(f"Spectral Sub-Zone Assignment (Snapshot Frame {snapshot_frame})", fontsize=16, y=0.92)
 
-out_path_sub = os.path.join(output_folder, f"plot5_spectral_subzones_frame{snapshot_frame}.{SAVE_FORMAT}")
+out_path_sub = os.path.join(output_folder, f"spectral_subzones.{SAVE_FORMAT}")
 plt.savefig(out_path_sub, dpi=SAVE_DPI, bbox_inches='tight')
 plt.close(fig_sub)
-
-print(f"\nSuccess! Generated sub-zone plots saved to: {out_path_sub}")
+print(f"Generated Sub-Zone plot: {out_path_sub}")
