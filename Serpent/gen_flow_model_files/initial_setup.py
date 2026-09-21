@@ -14,7 +14,6 @@ import re # for updating the files
 import os
 import shutil # for copying files without overwriting
 from collections import defaultdict
-import json
 
 # --- Output Configuration ---
 MODEL_PREFIX = "SerpentModel"
@@ -38,7 +37,7 @@ KERNEL_RADIUS = 0.02125  # cm
 BUFFER_OUTER_RADIUS = 0.04250 # cm
 
 # --- Isotope Constants ---
-ENRICHMENT = 0.12
+ENRICHMENT = 0.195
 TOTAL_U_ATOM_DENSITY = 0.02445
 U234_ATOM_DENSITY = 0.000007
 U236_ATOM_DENSITY = 0.000003
@@ -192,55 +191,40 @@ def get_uo2_isotopes(enrichment: float) -> dict[str, float]:
         "92238.09c": u238_density,
     }
 
-def write_flow_map_json(fueled_summary_df: pd.DataFrame, filepath: str = "flow_map.json") -> None:
+def calculate_hm_mass_per_pebble(enrichment: float) -> float:
     """
-    Generates a JSON file mapping pebble flow from top to bottom zones,
-    and identifies the fresh fuel insertion zones.
+    Calculates and prints the mass of heavy metal (Uranium) per fueled pebble in grams.
+    Converts Serpent atom densities (in 10^24 atoms/cm^3) to mass using Avogadro's number.
     """
-    path_groups = defaultdict(list)
-    pattern = re.compile(r'^(\d+)([a-zA-Z]+)$')
+    uo2_isotopes = get_uo2_isotopes(enrichment)
     
-    # 1. Group zones by radial path
-    for row in fueled_summary_df.itertuples():
-        raw_zone = str(row.zone)
-        clean_zone = raw_zone.removeprefix("pebble") if raw_zone.startswith("pebble") else raw_zone
-        
-        match = pattern.match(clean_zone)
-        if match:
-            path_num = int(match.group(1))
-            layer_let = match.group(2)
-            path_groups[path_num].append(layer_let)
-            
-    flow_map = {}
-    top_zones = []
-    
-    # 2. Build the directional map
-    for path_num in sorted(path_groups.keys()):
-        layers = sorted(path_groups[path_num]) # Sorts 'a', 'b', 'c', etc.
-        
-        # The first letter in the sorted list is the top zone (fresh fuel)
-        top_zones.append(f"{path_num}{layers[0]}")
-        
-        for i in range(len(layers)):
-            current_zone = f"{path_num}{layers[i]}"
-            
-            if i < len(layers) - 1:
-                next_zone = f"{path_num}{layers[i+1]}"
-                flow_map[current_zone] = next_zone
-            else:
-                flow_map[current_zone] = None # Discharged
-                
-    # 3. Create the payload
-    output_data = {
-        "top_zones": top_zones,
-        "flow_map": flow_map
+    # Atomic masses for Uranium isotopes (g/mol)
+    atomic_masses = {
+        "92234.09c": 234.04,
+        "92235.09c": 235.04,
+        "92236.09c": 236.05,
+        "92238.09c": 238.05
     }
     
-    # 4. Write to JSON
-    with open(filepath, "w") as f:
-        json.dump(output_data, f, indent=4)
-        
-    print(f"Generated flow map in '{filepath}' with {len(top_zones)} paths and {len(flow_map)} total zones.")
+    # Avogadro's number scaled for Serpent atom densities (10^24 atoms/mol)
+    N_A_barn = 0.602214 
+    
+    # Calculate UO2 volume per pebble in cm^3
+    vol_per_kernel = (4.0 / 3.0) * math.pi * (KERNEL_RADIUS**3)
+    uo2_vol_per_pebble = NUM_KERNELS * vol_per_kernel
+    
+    hm_mass_grams = 0.0
+    for iso_id, atom_density in uo2_isotopes.items():
+        if iso_id in atomic_masses:
+            # Formula: (Atom Density / N_A) * Molar Mass * Volume
+            isotope_mass = (atom_density / N_A_barn) * atomic_masses[iso_id] * uo2_vol_per_pebble
+            hm_mass_grams += isotope_mass
+            
+    print("--- Heavy Metal (Uranium) Content ---")
+    print(f"UO2 Volume per Pebble: {uo2_vol_per_pebble:.5f} cm^3")
+    print(f"Heavy Metal per Pebble: {hm_mass_grams:.3f} g\n")
+    
+    return hm_mass_grams
 
 # Static dictionary for the matrix isotopes
 MATRIX_ISOTOPES = {
@@ -396,13 +380,14 @@ def write_pebble_particles_file(summary_df: pd.DataFrame, filepath: str) -> None
 
 def print_pebble_discharge_analysis(pebbles_df: pd.DataFrame, fueled_summary_df: pd.DataFrame) -> None:
     """
-    Analyzes total core pebbles and finds the last axial zone (highest alphabetical letter)
+    Analyzes total core pebbles and finds the last axial zone (subzone 1)
     for each radial path to determine the discharge batch size per shift.
     """
     total_pebbles = len(pebbles_df)
-    pebble_pattern = re.compile(r'(\d+)([a-zA-Z]+)')
+    # Regex updated to capture Letters first, then Numbers (e.g., 'A5')
+    pebble_pattern = re.compile(r'([a-zA-Z]+)(\d+)')
     
-    # Store path information: path_groups[path_num][layer_letter] = pebble_count
+    # Store path information: path_groups[path_letter][layer_num] = pebble_count
     path_groups = defaultdict(dict)
 
     for row in fueled_summary_df.itertuples():
@@ -412,9 +397,9 @@ def print_pebble_discharge_analysis(pebbles_df: pd.DataFrame, fueled_summary_df:
         
         match = pebble_pattern.search(clean_zone)
         if match:
-            path_num = int(match.group(1))
-            layer_let = match.group(2)
-            path_groups[path_num][layer_let] = row.num_pebbles
+            path_let = match.group(1).upper()
+            layer_num = int(match.group(2))
+            path_groups[path_let][layer_num] = row.num_pebbles
 
     print("=" * 60)
     print(" PEBBLE BED ZONE & DISCHARGE ANALYSIS")
@@ -424,20 +409,21 @@ def print_pebble_discharge_analysis(pebbles_df: pd.DataFrame, fueled_summary_df:
     print(" Final Axial Zone Counts (Discharge Batch per Path):")
     
     total_discharge_batch = 0
-    # Process paths in numerical order (1, 2, 3...)
-    for path_num in sorted(path_groups.keys()):
-        layers = path_groups[path_num]
-        # Get the final axial zone by picking the highest alphabetical letter (e.g., 'd' in ['a','b','c','d'])
-        max_letter = max(layers.keys())
-        count = layers[max_letter]
-        total_discharge_batch += count
-        
-        print(f"   • Path {path_num:2d} Final Zone ({path_num}{max_letter}): {count:5d} pebbles")
+    # Process paths in alphabetical order (A, B, C...)
+    for path_let in sorted(path_groups.keys()):
+        layers = path_groups[path_let]
+        # The final axial zone is always 1
+        if 1 in layers:
+            count = layers[1]
+            total_discharge_batch += count
+            print(f"   • Path {path_let} Final Zone ({path_let}1): {count:5d} pebbles")
+        else:
+            print(f"   • Path {path_let} Final Zone: Missing subzone 1!")
 
     print("-" * 60)
     print(f" Total Discharge Batch per Shift Step: {total_discharge_batch:,} pebbles")
     print("=" * 60 + "\n")
-
+    
 if __name__ == "__main__":
     
     # --- 1. SETUP NEW DIRECTORY STRUCTURE ---
@@ -455,7 +441,6 @@ if __name__ == "__main__":
 
     # Define the new file paths within the newly created directory
     out_serpent_inp = os.path.join(OUT_BASE_DIR, "serpent.inp")
-    out_flow_map = os.path.join(OUT_BASE_DIR, "flow_map.json")
     out_pebble_geom = os.path.join(OUT_DIST_DIR, "pebble_geom.inp")
     out_triso_template = os.path.join(OUT_DIST_DIR, "triso.inp")
     out_particle_univ = os.path.join(OUT_INPUTS_DIR, "particle_universes.inp")
@@ -484,14 +469,14 @@ if __name__ == "__main__":
         num_fueled=len(fueled_pebbles)
     )
 
+    # Calculate and Print Heavy Metal Mass per Pebble
+    hm_per_pebble = calculate_hm_mass_per_pebble(ENRICHMENT)
+
     # Calculate Fuel Volume and Matrix Volume by Zone and add to Dataframe
     fueled_summary_df = calculate_fueled_volumes_by_zone(fueled_pebbles)
 
     # Print Pebble Count & Discharge Batch Analysis per Path
     print_pebble_discharge_analysis(pebbles_df, fueled_summary_df)
-
-    # Generate the JSON flow map for the cycling script
-    write_flow_map_json(fueled_summary_df, filepath=out_flow_map)
 
     # Update Serpent.inp with reflector thickness and graphite volume
     update_serpent_inp(
