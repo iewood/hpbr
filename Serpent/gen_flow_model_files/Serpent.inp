@@ -29,19 +29,19 @@ include "inputs/particle_universes.inp"
 
 %%% MATERIALS %%%
 mat helium -0.000166322 rgb 0 100 255 %blue
-  2004.09c  0.000025 
+  2004.12c  0.000025 
   %atom densities
 
-mat buffer sum moder grph900 6000 rgb 0 0 80 %dark blue
-  6000.09c  0.075238 
-  5010.09c  9.43e-08
-  5011.09c  3.79e-07
+mat buffer sum moder grph1200 6000 rgb 0 0 80 %dark blue
+  6000.12c  0.075238 
+  5010.12c  9.43e-08
+  5011.12c  3.79e-07
   %atom densities
 
-mat graphite -1.7 vol 3.0426e+07 moder grph900 6000 rgb 100 100 100 %grey
-  6000.09c  0.085238 
-  5010.09c  9.43e-08
-  5011.09c  3.79e-07
+mat graphite -1.7 vol 3.0426e+07 moder grph1200 6000 rgb 100 100 100 %grey
+  6000.12c  0.085238 
+  5010.12c  9.43e-08
+  5011.12c  3.79e-07
   %atom densities
 
 
@@ -76,11 +76,11 @@ set acelib "/hpc-common/data/serpent/xsdata/endfb71_edep/endfb71_edep.xsdata"
 set declib "/hpc-common/data/serpent/xsdata/sss_endfb7.dec"
 set nfylib "/hpc-common/data/serpent/xsdata/sss_endfb7.nfy"
 
-therm grph900 900 grph.08t grph.10t %thermal scattering library (s-alpha-beta) for graphite ranging from 800K-1000K
+therm grph1200 1200 grph.12t %thermal scattering library (s-alpha-beta) for graphite ranging from 800K-1000K
 
 %%% VISUALIZATION %%%
 % plot 32 8000 8000 %cross section of mid-point along z-axis (3) with material/cell divisions not visualized (2)
-% plot 22 9000 3375 %cross section of mid-point along y-axis (2) with material/cell divisions not visualized (2)
+plot 22 9000 3375 %cross section of mid-point along y-axis (2) with material/cell divisions not visualized (2)
 % plot 12 3000 9000 %cross section of mid-point along x-axis (1) with material/cell divisions not visualized (2)
 % plot 1 2000 2000 258.4 25.1 31.1 -69.15 -63.15 %pebble close up
-mesh 2 3000 1000 %red=fission power production, blue=neutron flux
+% mesh 2 3000 1000 %red=fission power production, blue=neutron flux

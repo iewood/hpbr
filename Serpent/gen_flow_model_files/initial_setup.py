@@ -182,13 +182,13 @@ def get_uo2_isotopes(enrichment: float) -> dict[str, float]:
     u238_density = TOTAL_U_ATOM_DENSITY - u235_density - U236_ATOM_DENSITY - U234_ATOM_DENSITY
 
     return {
-        "8016.09c":  0.048780,
-        "8017.09c":  0.000019,
-        # Intentionally resolving duplicate dict keys from original script - keeping 8016.09c definition
-        "92234.09c": U234_ATOM_DENSITY,
-        "92235.09c": u235_density,
-        "92236.09c": U236_ATOM_DENSITY,
-        "92238.09c": u238_density,
+        "8016.12c":  0.048780,
+        "8017.12c":  0.000019,
+        # Intentionally resolving duplicate dict keys from original script - keeping 8016.12c definition
+        "92234.12c": U234_ATOM_DENSITY,
+        "92235.12c": u235_density,
+        "92236.12c": U236_ATOM_DENSITY,
+        "92238.12c": u238_density,
     }
 
 def calculate_hm_mass_per_pebble(enrichment: float) -> float:
@@ -200,10 +200,10 @@ def calculate_hm_mass_per_pebble(enrichment: float) -> float:
     
     # Atomic masses for Uranium isotopes (g/mol)
     atomic_masses = {
-        "92234.09c": 234.04,
-        "92235.09c": 235.04,
-        "92236.09c": 236.05,
-        "92238.09c": 238.05
+        "92234.12c": 234.04,
+        "92235.12c": 235.04,
+        "92236.12c": 236.05,
+        "92238.12c": 238.05
     }
     
     # Avogadro's number scaled for Serpent atom densities (10^24 atoms/mol)
@@ -228,9 +228,9 @@ def calculate_hm_mass_per_pebble(enrichment: float) -> float:
 
 # Static dictionary for the matrix isotopes
 MATRIX_ISOTOPES = {
-    "6000.09c": 0.085238,
-    "5010.09c": 9.43e-08,
-    "5011.09c": 3.79e-07,
+    "6000.12c": 0.085238,
+    "5010.12c": 9.43e-08,
+    "5011.12c": 3.79e-07,
 }
 
 def write_fuel_materials_file(summary_df: pd.DataFrame, filepath: str, enrichment: float) -> None:
@@ -258,7 +258,7 @@ def write_fuel_materials_file(summary_df: pd.DataFrame, filepath: str, enrichmen
             # No blank line here between UO2 and Matrix
             
             # 2. Write Matrix Block (includes calculated zone volume)
-            f.write(f"mat matrix_{zone} sum vol {matrix_vol:.2f} moder grph900 6000 rgb {matrix_color}\n")
+            f.write(f"mat matrix_{zone} sum vol {matrix_vol:.2f} moder grph1200 6000 rgb {matrix_color}\n")
             for iso_id, density in MATRIX_ISOTOPES.items():
                 if "50" in iso_id:
                     f.write(f"  {iso_id:<9} {density:.2e}\n")
