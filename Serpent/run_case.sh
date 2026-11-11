@@ -31,6 +31,7 @@ CSV_FILES=(
     "$BASE_DIR/discharge_burnups.csv"
     "$BASE_DIR/max_burnups.csv"
     "$BASE_DIR/mean_burnups.csv"
+    "$BASE_DIR/power_peaking.csv"
 )
 
 echo "Clearing tracking CSV files before Batch 0..."

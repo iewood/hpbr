@@ -27,7 +27,7 @@ COLUMN_INDICES = [0, 1, 2, 4]
 # Reflector/Core dimensions (cm)
 CORE_R = 75 # cm
 CORE_H = 400 # cm
-REFL_TH = 70 # cm
+REFL_TH = 140 # cm
 
 # Pebble dimensions 
 PEBBLE_RADIUS = 3.0 # cm
@@ -37,7 +37,7 @@ KERNEL_RADIUS = 0.02125  # cm
 BUFFER_OUTER_RADIUS = 0.04250 # cm
 
 # --- Isotope Constants ---
-ENRICHMENT = 0.195
+ENRICHMENT = 0.1975
 TOTAL_U_ATOM_DENSITY = 0.02445
 U234_ATOM_DENSITY = 0.000007
 U236_ATOM_DENSITY = 0.000003
@@ -381,7 +381,8 @@ def write_pebble_particles_file(summary_df: pd.DataFrame, filepath: str) -> None
 def print_pebble_discharge_analysis(pebbles_df: pd.DataFrame, fueled_summary_df: pd.DataFrame) -> None:
     """
     Analyzes total core pebbles and finds the last axial zone (subzone 1)
-    for each radial path to determine the discharge batch size per shift.
+    for each radial path to determine the discharge batch size per shift,
+    and calculates the total pebbles residing in each path.
     """
     total_pebbles = len(pebbles_df)
     # Regex updated to capture Letters first, then Numbers (e.g., 'A5')
@@ -405,6 +406,14 @@ def print_pebble_discharge_analysis(pebbles_df: pd.DataFrame, fueled_summary_df:
     print(" PEBBLE BED ZONE & DISCHARGE ANALYSIS")
     print("=" * 60)
     print(f" Total Core Pebble Count: {total_pebbles:,}")
+    print("-" * 60)
+    
+    # --- NEW: Print Total Pebbles per Path ---
+    print(" Total Pebbles per Path:")
+    for path_let in sorted(path_groups.keys()):
+        total_path = sum(path_groups[path_let].values())
+        print(f"   • Path {path_let}: {total_path:,} pebbles")
+        
     print("-" * 60)
     print(" Final Axial Zone Counts (Discharge Batch per Path):")
     
