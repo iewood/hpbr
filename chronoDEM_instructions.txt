@@ -1,2 +1,30 @@
-1. Create CAD model with an inlet vessel and outlet vessel
-2. Create two versions, one in which pebbles can flow through to the outlet and one in which the path is blocked
+1. Create CAD model with an inlet and outlet, make both longer than necessary (about a 0.5-1 meter extra). The inlet can be open at top, the outlet must be closed.
+2. Open the .stl file in Blender and export as an obj, make the up axis Z and the foward axis Y
+3. Your file structure should look something like this. Put any CAD files in data.
+-data
+    |-> settings.json
+    |-> cad1.obj
+    |-> cad2.obj
+-project1
+    |-> CMakeLists.txt
+    |-> pebble_cycling.cpp
+    |-> fill_cylinder.cpp
+    |-> run_dem.sh
+    - post_process
+        |-> process_kinetics.py
+        |-> visualize_residence.py
+        |-> gen_zones.py
+        |-> pebble_geom_gen.py
+-project2
+    |-> CMakeLists.txt
+    |-> pebble_cycling.cpp
+    |-> fill_cylinder.cpp
+    ...
+
+4. Fix all parameters in pebble_cycling.cpp and fill_cylinder.cpp. Ensure the cad experiences the same rotation/translation in both.*
+5. Edit setting.json - ensure the CAD fits entirely within box x, y, and z.**
+6. Ensure CMakeLists is looking for fill_cyclinder.cpp and run run_dem.sh. I reccomend doing a short test before a whole fill. Filling 50,000 pebbles will take about 3 hours.
+7. Ensure CMakeLists is looking for pebble_cycling.cpp and run run_dem.sh. I reccomend doing a short test before a cycle. It will itermitently print out checkpoints, so if you underestimate time its no big deal - you can pick up from where you left off.
+
+* Overestimate the number of pebbles that will fit, it will stop when there's no more room and cut off pebbles outside of the core to ensure there is room to palce cycled pebbles at the top
+**  The boxes are centered around 0, so is box x is 10, it will span from x=-5 to x=5
