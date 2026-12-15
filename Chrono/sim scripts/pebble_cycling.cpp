@@ -65,7 +65,7 @@ const std::string CHECKPOINT_NAME = "checkpoint.dat";
 // Restarting a long run: set RESUME = true to continue from the last periodic
 // checkpoint in OUTPUT_DIR (CHECKPOINT_NAME + progress.txt) instead of
 // CHECKPOINT_IN. The cycled count, frame number and CSV numbering carry on.
-const bool RESUME = true;
+const bool RESUME = false;
 
 // ---- Vessel mesh -----------------------------------------------------------
 // MUST be identical to the fill script.

@@ -59,6 +59,16 @@ CORE_R     = 0.75
 #   phi = atan2(u, y): 0 deg = +y, 90 deg = up (top wall), 270 deg = bottom wall.
 #         Same convention as the original scripts' cross-section.
 
+# Serpent frame (applied by pebble_geom_gen.py to the zoned + graphite pebbles together).
+# Must match the Serpent model, whose cylindrical vessel starts at x = 0:
+#   x = s - CYL_S_START   (x = 0 at the cylinder's upstream end face)
+#   y = y,  z = u         (cylinder axis along x, centered at y = z = 0)
+# CYL_S_START = position of the upstream end face along AXIS, measured from AXIS_POINT (m,
+# negative = upstream). isolate_graphite.py prints it from the interior OBJ ("Mesh axial
+# extent"). None = estimate from the pebbles (upstream-most center - PEBBLE_RADIUS), with a warning.
+CYL_S_START   = None
+PEBBLE_RADIUS = 0.03
+
 # ==========================================
 # GEOMETRY HELPERS
 # ==========================================

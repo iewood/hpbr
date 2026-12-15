@@ -8,23 +8,30 @@
 -project1
     |-> CMakeLists.txt
     |-> pebble_cycling.cpp
-    |-> fill_cylinder.cpp
+    |-> fill_core.cpp
     |-> run_dem.sh
+    |-> process.sh
     - post_process
-        |-> process_kinetics.py
-        |-> visualize_residence.py
+        |-> censor_check.py
+        |-> create_movie.py
         |-> gen_zones.py
+        |-> isolate_graphite.py
+        |-> pbr_common.py
+        |-> process_kinetics.py
         |-> pebble_geom_gen.py
+        |-> visualize_residence.py
 -project2
     |-> CMakeLists.txt
     |-> pebble_cycling.cpp
-    |-> fill_cylinder.cpp
+    |-> fill_core.cpp
     ...
 
-4. Fix all parameters in pebble_cycling.cpp and fill_cylinder.cpp. Ensure the cad experiences the same rotation/translation in both.*
+4. Fix all parameters in pebble_cycling.cpp and fill_core.cpp. Ensure the cad experiences the same rotation/translation in both.*
 5. Edit setting.json - ensure the CAD fits entirely within box x, y, and z.**
-6. Ensure CMakeLists is looking for fill_cyclinder.cpp and run run_dem.sh. I reccomend doing a short test before a whole fill. Filling 50,000 pebbles will take about 3 hours.
-7. Ensure CMakeLists is looking for pebble_cycling.cpp and run run_dem.sh. I reccomend doing a short test before a cycle. It will itermitently print out checkpoints, so if you underestimate time its no big deal - you can pick up from where you left off.
+6. Ensure CMakeLists is looking for fill_core.cpp and run run_dem.sh. I reccomend doing a short test before a whole fill. Filling 50,000 pebbles will take about 3-4 hours.
+7. Ensure CMakeLists is looking for pebble_cycling.cpp and run run_dem.sh. I reccomend doing a short test before a cycle. It will itermitently print out checkpoints, so if you underestimate time its no big deal - you can pick up from where you left off - just set resume to true.
+8. Run create_movie.py to make sure the simulation ran as you expected or download and open results in paraview
+9. If doing paraview upload csv files and apply table to points filter. Make them visible in the render view and set to guassian and size of 0.03
 
 * Overestimate the number of pebbles that will fit, it will stop when there's no more room and cut off pebbles outside of the core to ensure there is room to palce cycled pebbles at the top
-**  The boxes are centered around 0, so is box x is 10, it will span from x=-5 to x=5
+**  The boxes are centered around 0, so if box x is 10, it will span from x=-5 to x=5
